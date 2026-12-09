@@ -1,0 +1,26 @@
+# -*- mode: yaml; indent-tabs-mode: nil; tab-width: 2 -*-
+name: build MB-system
+on: push
+
+jobs:
+  build:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: awalsh128/cache-apt-pkgs-action@v2.0.0
+        with:
+          packages: >
+            build-essential libtirpc-dev netcdf-bin libnetcdf-dev libgdal-dev
+            gmt libgmt6 libgmt-dev libproj-dev libfftw3-bin libfftw3-dev
+            libmotif-dev  xfonts-100dpi libglu1-mesa-dev libopencv-dev
+            cmake gfortran
+          version: 1.0
+
+      - name: Build
+        run: |
+          cmake -B ${{github.workspace}}/build -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}} -DbuildOpenCV=ON -DbuildTests=ON .
+          cmake --build ${{github.workspace}}/build
+
+      - name: Test
+        run: |
+          ctest --test-dir ${{github.workspace}}/build --output-on-failure
