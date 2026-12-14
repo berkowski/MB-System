@@ -16,7 +16,16 @@ jobs:
             arch: x64
           - os: macos-26
             arch: arm64
-          
+          - os: macos-26-intel
+            arch: x86
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 2G
+      CCACHE_COMPILERCHECK: content
+      CCACHE_BASEDIR: ${{ github.workspace }}
+      CCACHE_NOHASHDIR: "true"
+      CCACHE_SLOPPINESS: time_macros,pch_defines,include_file_mtime          
+    
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
@@ -26,21 +35,80 @@ jobs:
         uses: awalsh128/cache-apt-pkgs-action@v2.0.0
         with:
           packages: >
-            build-essential libtirpc-dev netcdf-bin libnetcdf-dev libgdal-dev
-            gmt libgmt6 libgmt-dev libproj-dev libfftw3-bin libfftw3-dev
-            libmotif-dev  xfonts-100dpi libglu1-mesa-dev libopencv-dev
-            cmake gfortran
+            build-essential 
+            libtirpc-dev 
+            netcdf-bin 
+            libnetcdf-dev 
+            libgdal-dev
+            gmt 
+            libgmt6 
+            libgmt-dev 
+            libproj-dev 
+            libfftw3-bin 
+            libfftw3-dev
+            libmotif-dev  
+            xfonts-100dpi 
+            libglu1-mesa-dev 
+            libopencv-dev
+            cmake 
+            gfortran
+            ccache
           version: 1.0
           
       - name: Install MB-System dependencies (macOS)
         if: runner.os == 'macOS'
         run: >
-          brew install cmake pkg-config fftw gdal netcdf gmt ghostscript proj libx11 libxt openmotif mesa mesa-glu opencv qt@6 vtk
+          brew install fftw
+          # microsoft-openjdk
+          # cmake 
+          # pkg-config 
+          # fftw 
+          # gdal 
+          # netcdf 
+          # gmt 
+          # ghostscript 
+          # proj 
+          # libx11 
+          # libxt 
+          # openmotif 
+          # mesa 
+          # mesa-glu 
+          # opencv 
+          # qt@6 
+          # vtk
+          # ccache
+          
+      - name: Restore the ccache directory
+        id: ccache-restore
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ${{ github.workspace }}/.ccache
+          key: ${{ runner.os }}-${{ runner.arch }}-ccache
 
+      - name: Configure MB-System (GNU/Linux, macOS)
+        run: >
+          cmake -B ${{github.workspace}}/build 
+          -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}} 
+          -DbuildOpenCV=ON 
+          -DbuildTests=ON
+          -DCMAKE_C_COMPILER_LAUNCHER=ccache
+          -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+          
       - name: Compile MB-System (GNU/Linux, macOS)
         run: |
-          cmake -B ${{github.workspace}}/build -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}} -DbuildOpenCV=ON -DbuildTests=ON .
           cmake --build ${{github.workspace}}/build
+      
+      - name: Print ccache statistics
+        run: ccache --show-stats --verbose
+            
+      - name: Save the ccache directory
+        if: success() #&& github.ref == 'refs/heads/main'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ${{ github.workspace }}/.ccache
+          key: ${{ steps.ccache-restore.outputs.cache-primary-key }}
           
       - name: Test (GNU/Linux, macOS)
         run: |
