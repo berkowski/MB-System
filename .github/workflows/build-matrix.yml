@@ -10,18 +10,16 @@ concurrency:
 
 jobs:
   build:
-    name: ${{ matrix.os }}-${{ matrix.arch }}
+    name: ${{ matrix.os }}${{ case(matrix.qt, '-qt', '') }}                           
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: ubuntu-latest
-            arch: x64
+        os: [ubuntu-26.04, macos-26, macos-26-intel]
+        qt: [false, true]
+        exclude:
           - os: macos-26
-            arch: arm64
           - os: macos-26-intel
-            arch: x86
     env:
       CCACHE_DIR: ${{ github.workspace }}/.ccache
       CCACHE_MAXSIZE: 2G
@@ -56,31 +54,31 @@ jobs:
             libopencv-dev
             cmake 
             gfortran
+            qt6-base-dev
             ccache
           version: 1.0
           
       - name: Install MB-System dependencies (macOS)
         if: runner.os == 'macOS'
         run: >
-          brew install fftw
-          # microsoft-openjdk
-          # cmake 
-          # pkg-config 
-          # fftw 
-          # gdal 
-          # netcdf 
-          # gmt 
-          # ghostscript 
-          # proj 
-          # libx11 
-          # libxt 
-          # openmotif 
-          # mesa 
-          # mesa-glu 
-          # opencv 
-          # qt@6 
-          # vtk
-          # ccache
+          brew install
+          cmake 
+          pkg-config 
+          fftw 
+          gdal 
+          netcdf 
+          gmt 
+          ghostscript 
+          proj 
+          libx11 
+          libxt 
+          openmotif 
+          mesa 
+          mesa-glu 
+          opencv 
+          qt@6 
+          vtk
+          ccache
           
       - name: Restore the ccache directory
         id: ccache-restore
@@ -88,14 +86,28 @@ jobs:
         with:
           path: |
             ${{ github.workspace }}/.ccache
-          key: ${{ runner.os }}-${{ runner.arch }}-ccache
+          key: ${{ matrix.os }}-${{ matrix.qt }}-ccache
 
-      - name: Configure MB-System (GNU/Linux, macOS)
+      - name: Enable Qt6
+        if: matrix.qt6 == true
+        run: |
+          echo "buildQt6Tools=ON" >> $GITHUB_ENV
+          echo "buildQt6Rhi=ON" >> $GITHUB_ENV
+      - name: Disable Qt6
+        if: matrix.qt6 == false
+        run: |
+          echo "buildQt6Tools=OFF" >> $GITHUB_ENV
+          echo "buildQt6Rhi=OFF" >> $GITHUB_ENV
+          
+      - name: Configure MB-System (GNU/Linux, macOS)         
         run: >
           cmake -B ${{github.workspace}}/build 
-          -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}} 
+          -DCMAKE_BUILD_TYPE=RelWithDebInfo
           -DbuildOpenCV=ON 
+          -DbuildTRN=OFF
           -DbuildTests=ON
+          -DbuildQt6Tools=${{ case(matrix.qt, 'ON', 'OFF') }}
+          -DbuildQt6Rhi=${{ case(matrix.qt, 'ON', 'OFF') }}
           -DCMAKE_C_COMPILER_LAUNCHER=ccache
           -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
           
