@@ -58,7 +58,7 @@ jobs:
             gfortran
             qt6-base-dev
             ccache
-          version: 1.0
+          version: 1.1
           
       - name: Install MB-System dependencies (macOS)
         if: runner.os == 'macOS'
