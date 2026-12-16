@@ -18,8 +18,8 @@ jobs:
         os: [ubuntu-26.04, macos-26, macos-26-intel]
         qt: [false, true]
         exclude:
-          - os: macos-26
-          - os: macos-26-intel
+          - os: macos-26            # Disabled for now due to github cap limits
+          - os: macos-26-intel      # Disabled for now due to github cap limits
     env:
       CCACHE_DIR: ${{ github.workspace }}/.ccache
       CCACHE_MAXSIZE: 2G
@@ -87,17 +87,6 @@ jobs:
           path: |
             ${{ github.workspace }}/.ccache
           key: ${{ matrix.os }}-${{ matrix.qt }}-ccache
-
-      - name: Enable Qt6
-        if: matrix.qt6 == true
-        run: |
-          echo "buildQt6Tools=ON" >> $GITHUB_ENV
-          echo "buildQt6Rhi=ON" >> $GITHUB_ENV
-      - name: Disable Qt6
-        if: matrix.qt6 == false
-        run: |
-          echo "buildQt6Tools=OFF" >> $GITHUB_ENV
-          echo "buildQt6Rhi=OFF" >> $GITHUB_ENV
           
       - name: Configure MB-System (GNU/Linux, macOS)         
         run: >
@@ -117,8 +106,8 @@ jobs:
       
       - name: Print ccache statistics
         run: ccache --show-stats --verbose
-            
-      - name: Save the ccache directory
+
+      - name: Save the ccache directory on successful build
         if: success() #&& github.ref == 'refs/heads/main'
         uses: actions/cache/save@v6
         with:
