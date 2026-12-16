@@ -49,7 +49,9 @@ jobs:
             libfftw3-bin 
             libfftw3-dev
             libmotif-dev  
-            xfonts-100dpi 
+            xfonts-100dpi
+            xfonts-75dpi
+            xfonts-base
             libglu1-mesa-dev 
             libopencv-dev
             cmake 
