@@ -64,9 +64,10 @@ case ${ID} in
 				  qt6-base-dev \
 				  ccache \
 		)
-		# ubuntu 22.04 needs python3 installed
+		# ubuntu 22.04 needs python3 and the Qt OpenGL modules installed
 		if [[ "$ID" -eq "ubuntu" ]] && (( ${VERSION_ID:0:2} < "24" )) ; then
 			PACKAGES+=(python3)
+			PACKAGES+=(libqt6opengl6-dev)
 		fi
 		
 		apt-get update
