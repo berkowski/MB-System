@@ -91,6 +91,7 @@ case ${ID} in
 				  xorg-x11-fonts-misc \
 				  xorg-x11-fonts-75dpi \
 				  qt6-qtbase-devel \
+				  vtk-devel \
 				  ccache
 		)
 		dnf install -y --disablerepo=fedora-cisco-openh264 ${PACKAGES[@]}
