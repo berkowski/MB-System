@@ -10,13 +10,16 @@ concurrency:
 
 jobs:
   build:
-    name: ${{ matrix.image }}${{ case(matrix.qt, '-qt', '') }}                           
-    runs-on: ubuntu-26.04
+    name: ${{ matrix.image }}${{ case(endsWith(matrix.host_image, '-arm'), '-arm64', '-amd64') }}${{ case(matrix.qt, '-qt', '') }}
+    runs-on: ${{ matrix.host_image }}
     container:
       image: ${{ matrix.image }}
     strategy:
       fail-fast: false
       matrix:
+        host_image:
+          - ubuntu-26.04
+          - ubuntu-26.04-arm
         image:
           - ubuntu:26.04
           - ubuntu:24.04
@@ -24,6 +27,9 @@ jobs:
           - fedora:46
           - debian:13
         qt: [false, true]
+        exclude:
+          - host_image: ubuntu-26.04-arm   # Exclude all arm tests for now
+          
     env:
       CCACHE_DIR: ${{ github.workspace }}/.ccache
       CCACHE_MAXSIZE: 2G
@@ -46,7 +52,7 @@ jobs:
         with:
           path: |
             ${{ github.workspace }}/.ccache
-          key: ${{ matrix.os }}-${{ matrix.qt }}-ccache
+          key: ${{ matrix.image }}${{ case(endsWith(matrix.host_image, '-arm'), '-arm64', '-amd64') }}${{ case(matrix.qt, '-qt', '') }}-ccache
           
       - name: Configure MB-System
         run: >

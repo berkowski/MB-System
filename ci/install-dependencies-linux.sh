@@ -64,6 +64,11 @@ case ${ID} in
 				  qt6-base-dev \
 				  ccache \
 		)
+		# ubuntu 22.04 needs python3 installed
+		if [[ "$ID" -eq "ubuntu" ]] && (( ${VERSION_ID:0:2} < "24" )) ; then
+			PACKAGES+=(python3)
+		fi
+		
 		apt-get update
 		DEBIAN_FRONTEND="noninteractive" apt-get install -y --no-install-recommends --no-install-suggests ${PACKAGES[@]}
 		;;
