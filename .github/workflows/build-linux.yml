@@ -24,7 +24,7 @@ jobs:
           - ubuntu:26.04
           - ubuntu:24.04
           - ubuntu:22.04
-          - fedora:46
+          - fedora:45
           - debian:13
         qt: [false, true]
         exclude:
