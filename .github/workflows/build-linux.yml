@@ -28,7 +28,12 @@ jobs:
           - debian:13
         qt: [false, true]
         exclude:
-          - host_image: ubuntu-26.04-arm   # Exclude all arm tests for now
+          - host_image: ubuntu-26.04-arm
+            image: ubuntu:24.04
+          - host_image: ubuntu-26.04-arm
+            image: ubuntu:22.04
+          - host_image: ubuntu-26.04-arm
+            image: fedora:45
           
     env:
       CCACHE_DIR: ${{ github.workspace }}/.ccache
