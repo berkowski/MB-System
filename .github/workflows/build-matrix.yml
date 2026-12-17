@@ -1,0 +1,125 @@
+# -*- mode: yaml; indent-tabs-mode: nil; tab-width: 2 -*-
+name: build MB-system
+on:
+  #push:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: ${{ matrix.os }}${{ case(matrix.qt, '-qt', '') }}                           
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-26.04, ubuntu-24.04, ubuntu-22.04, macos-26, macos-26-intel]
+        qt: [false, true]
+        exclude:
+          - os: macos-26            # Disabled for now due to github cap limits
+          - os: macos-26-intel      # Disabled for now due to github cap limits
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 2G
+      CCACHE_COMPILERCHECK: content
+      CCACHE_BASEDIR: ${{ github.workspace }}
+      CCACHE_NOHASHDIR: "true"
+      CCACHE_SLOPPINESS: time_macros,pch_defines,include_file_mtime          
+    
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+
+      - name: Install MB-System dependencies (Linux)
+        if: runner.os == 'Linux'
+        uses: awalsh128/cache-apt-pkgs-action@v2.0.0
+        with:
+          packages: >
+            build-essential 
+            libtirpc-dev 
+            netcdf-bin 
+            libnetcdf-dev 
+            libgdal-dev
+            gmt 
+            libgmt6 
+            libgmt-dev 
+            libproj-dev 
+            libfftw3-bin 
+            libfftw3-dev
+            libmotif-dev  
+            xfonts-100dpi
+            xfonts-75dpi
+            xfonts-base
+            libglu1-mesa-dev 
+            libopencv-dev
+            cmake 
+            gfortran
+            qt6-base-dev
+            ccache
+          version: ${{ matrix.os }}-apt-cache-0
+          
+      - name: Install MB-System dependencies (macOS)
+        if: runner.os == 'macOS'
+        run: >
+          brew install
+          cmake 
+          pkg-config 
+          fftw 
+          gdal 
+          netcdf 
+          gmt 
+          ghostscript 
+          proj 
+          libx11 
+          libxt 
+          openmotif 
+          mesa 
+          mesa-glu 
+          opencv 
+          qt@6 
+          vtk
+          ccache
+          
+      - name: Restore the ccache directory
+        id: ccache-restore
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ${{ github.workspace }}/.ccache
+          key: ${{ matrix.os }}-${{ matrix.qt }}-ccache
+          
+      - name: Configure MB-System (GNU/Linux, macOS)         
+        run: >
+          cmake -B ${{github.workspace}}/build 
+          -DCMAKE_BUILD_TYPE=RelWithDebInfo
+          -DbuildOpenCV=ON 
+          -DbuildTRN=OFF
+          -DbuildTests=ON
+          -DbuildQt6Tools=${{ case(matrix.qt, 'ON', 'OFF') }}
+          -DbuildQt6Rhi=${{ case(matrix.qt, 'ON', 'OFF') }}
+          -DCMAKE_C_COMPILER_LAUNCHER=ccache
+          -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+          
+      - name: Compile MB-System (GNU/Linux, macOS)
+        run: |
+          cmake --build ${{github.workspace}}/build
+      
+      - name: Print ccache statistics
+        run: ccache --show-stats --verbose
+
+      - name: Save the ccache directory on successful build
+        if: success() #&& github.ref == 'refs/heads/main'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ${{ github.workspace }}/.ccache
+          key: ${{ steps.ccache-restore.outputs.cache-primary-key }}
+          
+      - name: Test (GNU/Linux, macOS)
+        run: >
+          ctest 
+          --test-dir ${{github.workspace}}/build 
+          --output-on-failure
+          -E mbphoto2tiles_test
