@@ -1,0 +1,78 @@
+# -*- mode: yaml; indent-tabs-mode: nil; tab-width: 2 -*-
+name: build MB-system on GNU/linux
+on:
+  push:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: ${{ matrix.host_image }}${{ case(endsWith(matrix.host_image, '-arm'), '-arm64', '-amd64') }}${{ case(matrix.qt, '-qt', '') }}
+    runs-on: ${{ matrix.host_image }}
+    strategy:
+      fail-fast: false
+      matrix:
+        host_image:
+          - windows-2025
+        qt: [false, true]
+          
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 2G
+      CCACHE_COMPILERCHECK: content
+      CCACHE_BASEDIR: ${{ github.workspace }}
+      CCACHE_NOHASHDIR: "true"
+      CCACHE_SLOPPINESS: time_macros,pch_defines,include_file_mtime          
+    
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+
+      - name: Install MB-System dependencies
+        run: |
+          bash ci/install-dependencies-windows.sh
+          
+      - name: Restore the ccache directory
+        id: ccache-restore
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ${{ github.workspace }}/.ccache
+          key: ${{ matrix.host_image }}${{ case(endsWith(matrix.host_image, '-arm'), '-arm64', '-amd64') }}${{ case(matrix.qt, '-qt', '') }}-ccache
+          
+      - name: Configure MB-System
+        run: >
+          cmake -B ${{github.workspace}}/build 
+          -DCMAKE_BUILD_TYPE=RelWithDebInfo
+          -DbuildOpenCV=ON 
+          -DbuildTRN=OFF
+          -DbuildTests=ON
+          -DbuildQt6Tools=${{ case(matrix.qt, 'ON', 'OFF') }}
+          -DbuildQt6Rhi=${{ case(matrix.qt, 'ON', 'OFF') }}
+          -DCMAKE_C_COMPILER_LAUNCHER=ccache
+          -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+          
+      - name: Compile MB-System
+        run: |
+          cmake --build ${{github.workspace}}/build
+      
+      - name: Print ccache statistics
+        run: ccache --show-stats --verbose
+
+      - name: Save the ccache directory on successful build
+        if: success() #&& github.ref == 'refs/heads/main'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ${{ github.workspace }}/.ccache
+          key: ${{ steps.ccache-restore.outputs.cache-primary-key }}
+          
+      - name: Test
+        run: >
+          ctest 
+          --test-dir ${{github.workspace}}/build 
+          --output-on-failure
+          -E mbphoto2tiles_test
